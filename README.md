@@ -26,7 +26,7 @@ do through each version. Every row was verified against the source, not assumed.
 | Capability | Official MCP Server | This fork |
 |---|---|---|
 | **Read the newest request** | Only through `get_proxy_http_history`, which returns history **oldest-first**. On a project with 100k captured requests, the current one sits at offset ~100000. | `get_proxy_http_history_latest` returns **newest-first**. The request you just made is at offset 0. |
-| **Response size per item** | Hardcoded **5000-character truncation** on every item, applied by a private function with no parameter to override it. A 40KB JSON response is cut at 5000 and the rest is unreachable. | `maxLength` on every read tool. Pass `0` to disable truncation and get the whole body. |
+| **Response size per item** | Hardcoded **5000-character truncation** on every item, applied by a private function with no parameter to override it. A 40KB JSON response is cut at 5000 and the rest is unreachable. | **No truncation by default.** `maxLength` on every read tool; omit it for the whole body, or pass a positive value to cap. |
 | **See the endpoint inventory** | **No tool reaches it.** Upstream calls `siteMap().issues()` to list scanner findings, but never `siteMap().requestResponses()`, so the discovered URL inventory (including spidered URLs with no response yet) is unreachable. | `get_site_map` exposes `requestResponses()`, with `host` and `regex` filters. |
 | **Start a scan** | **Read-only.** `get_scanner_issues` reads findings, but nothing can start an audit. | `active_scan_url` starts an audit. `crawl_url` starts a crawl. (Professional.) |
 | **Use Repeater** | **Write-only.** `create_repeater_tab` puts a request into Repeater, then the agent is stuck: no way to send it, and no way to read the response. | `repeater_send`, `repeater_read`, `repeater_rename`. Full loop. |
@@ -88,8 +88,20 @@ The Repeater tools drive the Swing UI directly, because the Montoya API exposes 
 send/read/rename surface. That makes them the most build-sensitive part of this fork: if a Burp update
 reshuffles the UI, run `swing_dump` to find the new button index.
 
-Every new read tool also accepts `maxLength`, which overrides the hardcoded 5000-character truncation
-upstream applies per item. Pass `0` or a negative value to disable truncation entirely.
+**No truncation anywhere.** Upstream applies a hardcoded 5000-character cap per item, applied by a
+private function with no parameter to override it: a 40 KB response is cut at 5000 and the rest is
+unreachable. This fork removed that cap as the default. Every read tool now accepts an optional
+`maxLength`:
+
+- **omit it** (or pass `0`, or any negative value) → the complete body, no cap. This is the default.
+- pass a positive value → cap each item at that many characters, the old behaviour.
+
+That covers all eight read tools: `get_proxy_http_history`, `get_proxy_http_history_regex`,
+`get_organizer_items`, `get_organizer_items_regex`, `get_proxy_websocket_history`,
+`get_proxy_websocket_history_regex`, `get_proxy_http_history_latest` and `get_site_map`.
+
+Verified byte-for-byte: a 200 KB response read back through MCP hashes identically to what was sent,
+and a full sweep of every entry in the proxy history found zero truncation markers.
 
 ### Changed defaults
 

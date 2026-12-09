@@ -44,17 +44,13 @@ private suspend fun checkDataAccessOrDeny(
     return true
 }
 
-private fun truncateIfNeeded(serialized: String): String {
-    return if (serialized.length > 5000) {
-        serialized.substring(0, 5000) + "... (truncated)"
-    } else {
-        serialized
-    }
-}
+// UNRESTRICTED FORK: no truncation, anywhere, unless the caller explicitly asks for it.
+// 0 (or any value <= 0) means "send the whole body". Upstream defaulted to 5000 here,
+// which silently cut 97% of large responses.
+private const val DEFAULT_MAX_LENGTH = 0
 
-// UNRESTRICTED FORK: per-call truncation control. null -> default 5000; <=0 -> no truncation.
-private fun truncateTo(serialized: String, maxLength: Int?): String {
-    val limit = maxLength ?: 5000
+private fun truncateAt(serialized: String, maxLength: Int?): String {
+    val limit = maxLength ?: DEFAULT_MAX_LENGTH
     return if (limit > 0 && serialized.length > limit) {
         serialized.substring(0, limit) + "... (truncated)"
     } else {
@@ -323,7 +319,10 @@ fun Server.registerTools(api: MontoyaApi, config: McpConfig) {
         }
     }
 
-    mcpPaginatedTool<GetProxyHttpHistory>("Displays items within the proxy HTTP history") {
+    mcpPaginatedTool<GetProxyHttpHistory>(
+        "Displays items within the proxy HTTP history. Optional 'maxLength' caps each item; " +
+                "omit it (or pass 0) for the complete body."
+    ) {
         val allowed = runBlocking {
             checkDataAccessOrDeny(DataAccessType.HTTP_HISTORY, config, api, "HTTP history")
         }
@@ -331,10 +330,14 @@ fun Server.registerTools(api: MontoyaApi, config: McpConfig) {
             return@mcpPaginatedTool sequenceOf("HTTP history access denied by Burp Suite")
         }
 
-        api.proxy().history().asSequence().map { truncateIfNeeded(Json.encodeToString(it.toSerializableForm())) }
+        val cap = maxLength
+        api.proxy().history().asSequence().map { truncateAt(Json.encodeToString(it.toSerializableForm()), cap) }
     }
 
-    mcpPaginatedTool<GetProxyHttpHistoryRegex>("Displays items matching a specified regex within the proxy HTTP history") {
+    mcpPaginatedTool<GetProxyHttpHistoryRegex>(
+        "Displays items matching a specified regex within the proxy HTTP history. Optional 'maxLength' caps " +
+                "each item; omit it (or pass 0) for the complete body."
+    ) {
         val allowed = runBlocking {
             checkDataAccessOrDeny(DataAccessType.HTTP_HISTORY, config, api, "HTTP history")
         }
@@ -342,12 +345,16 @@ fun Server.registerTools(api: MontoyaApi, config: McpConfig) {
             return@mcpPaginatedTool sequenceOf("HTTP history access denied by Burp Suite")
         }
 
+        val cap = maxLength
         val compiledRegex = Pattern.compile(regex)
         api.proxy().history { it.contains(compiledRegex) }.asSequence()
-            .map { truncateIfNeeded(Json.encodeToString(it.toSerializableForm())) }
+            .map { truncateAt(Json.encodeToString(it.toSerializableForm()), cap) }
     }
 
-    mcpPaginatedTool<GetOrganizerItems>("Displays items within the Organizer tab") {
+    mcpPaginatedTool<GetOrganizerItems>(
+        "Displays items within the Organizer tab. Optional 'maxLength' caps each item; omit it (or pass 0) " +
+                "for the complete body."
+    ) {
         val allowed = runBlocking {
             checkDataAccessOrDeny(DataAccessType.ORGANIZER, config, api, "Organizer")
         }
@@ -355,10 +362,14 @@ fun Server.registerTools(api: MontoyaApi, config: McpConfig) {
             return@mcpPaginatedTool sequenceOf("Organizer access denied by Burp Suite")
         }
 
-        api.organizer().items().asSequence().map { truncateIfNeeded(Json.encodeToString(it.toSerializableForm())) }
+        val cap = maxLength
+        api.organizer().items().asSequence().map { truncateAt(Json.encodeToString(it.toSerializableForm()), cap) }
     }
 
-    mcpPaginatedTool<GetOrganizerItemsRegex>("Displays items matching a specified regex within the Organizer tab") {
+    mcpPaginatedTool<GetOrganizerItemsRegex>(
+        "Displays items matching a specified regex within the Organizer tab. Optional 'maxLength' caps each " +
+                "item; omit it (or pass 0) for the complete body."
+    ) {
         val allowed = runBlocking {
             checkDataAccessOrDeny(DataAccessType.ORGANIZER, config, api, "Organizer")
         }
@@ -366,12 +377,16 @@ fun Server.registerTools(api: MontoyaApi, config: McpConfig) {
             return@mcpPaginatedTool sequenceOf("Organizer access denied by Burp Suite")
         }
 
+        val cap = maxLength
         val compiledRegex = Pattern.compile(regex)
         api.organizer().items { it.contains(compiledRegex) }.asSequence()
-            .map { truncateIfNeeded(Json.encodeToString(it.toSerializableForm())) }
+            .map { truncateAt(Json.encodeToString(it.toSerializableForm()), cap) }
     }
 
-    mcpPaginatedTool<GetProxyWebsocketHistory>("Displays items within the proxy WebSocket history") {
+    mcpPaginatedTool<GetProxyWebsocketHistory>(
+        "Displays items within the proxy WebSocket history. Optional 'maxLength' caps each item; omit it " +
+                "(or pass 0) for the complete body."
+    ) {
         val allowed = runBlocking {
             checkDataAccessOrDeny(DataAccessType.WEBSOCKET_HISTORY, config, api, "WebSocket history")
         }
@@ -379,11 +394,15 @@ fun Server.registerTools(api: MontoyaApi, config: McpConfig) {
             return@mcpPaginatedTool sequenceOf("WebSocket history access denied by Burp Suite")
         }
 
+        val cap = maxLength
         api.proxy().webSocketHistory().asSequence()
-            .map { truncateIfNeeded(Json.encodeToString(it.toSerializableForm())) }
+            .map { truncateAt(Json.encodeToString(it.toSerializableForm()), cap) }
     }
 
-    mcpPaginatedTool<GetProxyWebsocketHistoryRegex>("Displays items matching a specified regex within the proxy WebSocket history") {
+    mcpPaginatedTool<GetProxyWebsocketHistoryRegex>(
+        "Displays items matching a specified regex within the proxy WebSocket history. Optional 'maxLength' " +
+                "caps each item; omit it (or pass 0) for the complete body."
+    ) {
         val allowed = runBlocking {
             checkDataAccessOrDeny(DataAccessType.WEBSOCKET_HISTORY, config, api, "WebSocket history")
         }
@@ -391,9 +410,10 @@ fun Server.registerTools(api: MontoyaApi, config: McpConfig) {
             return@mcpPaginatedTool sequenceOf("WebSocket history access denied by Burp Suite")
         }
 
+        val cap = maxLength
         val compiledRegex = Pattern.compile(regex)
         api.proxy().webSocketHistory { it.contains(compiledRegex) }.asSequence()
-            .map { truncateIfNeeded(Json.encodeToString(it.toSerializableForm())) }
+            .map { truncateAt(Json.encodeToString(it.toSerializableForm()), cap) }
     }
 
     mcpTool<SetTaskExecutionEngineState>("Sets the state of Burp's task execution engine (paused or unpaused)") {
@@ -453,7 +473,7 @@ fun Server.registerTools(api: MontoyaApi, config: McpConfig) {
             api.proxy().history()
         }
 
-        history.asReversed().asSequence().map { truncateTo(Json.encodeToString(it.toSerializableForm()), cap) }
+        history.asReversed().asSequence().map { truncateAt(Json.encodeToString(it.toSerializableForm()), cap) }
     }
 
     mcpPaginatedTool<GetSiteMap>(
@@ -482,7 +502,7 @@ fun Server.registerTools(api: MontoyaApi, config: McpConfig) {
                 compiledRegex == null ||
                         compiledRegex.matcher((ser.request ?: "") + "\n" + (ser.response ?: "")).find()
             }
-            .map { truncateTo(Json.encodeToString(it), cap) }
+            .map { truncateAt(Json.encodeToString(it), cap) }
     }
 
     if (api.burpSuite().version().edition() == BurpSuiteEdition.PROFESSIONAL) {
@@ -517,7 +537,7 @@ fun Server.registerTools(api: MontoyaApi, config: McpConfig) {
         val frame = api.userInterface().swingUtils().suiteFrame()
         val sb = StringBuilder()
         onEdt { dumpSwingTree(frame, 0, sb, maxDepth ?: 22, showingOnly ?: false) }
-        truncateTo(sb.toString(), maxLength ?: 18000)
+        truncateAt(sb.toString(), maxLength ?: 18000)
     }
 
     mcpTool<RepeaterSend>(
@@ -562,7 +582,7 @@ fun Server.registerTools(api: MontoyaApi, config: McpConfig) {
             editors.mapIndexed { i, e ->
                 val x = runCatching { e.locationOnScreen.x }.getOrDefault(-1)
                 "--- pane#$i (screenX=$x, len=${e.document.length}) ---\n${e.text}"
-            }.joinToString("\n\n").let { truncateTo(it, maxLength ?: 8000) }
+            }.joinToString("\n\n").let { truncateAt(it, maxLength ?: 8000) }
         }
     }
 
@@ -752,23 +772,49 @@ data class SetActiveEditorContents(val text: String)
 data class GetScannerIssues(override val count: Int, override val offset: Int) : Paginated
 
 @Serializable
-data class GetProxyHttpHistory(override val count: Int, override val offset: Int) : Paginated
+data class GetProxyHttpHistory(
+    override val count: Int,
+    override val offset: Int,
+    val maxLength: Int? = null
+) : Paginated
 
 @Serializable
-data class GetProxyHttpHistoryRegex(val regex: String, override val count: Int, override val offset: Int) : Paginated
+data class GetProxyHttpHistoryRegex(
+    val regex: String,
+    override val count: Int,
+    override val offset: Int,
+    val maxLength: Int? = null
+) : Paginated
 
 @Serializable
-data class GetOrganizerItems(override val count: Int, override val offset: Int) : Paginated
+data class GetOrganizerItems(
+    override val count: Int,
+    override val offset: Int,
+    val maxLength: Int? = null
+) : Paginated
 
 @Serializable
-data class GetOrganizerItemsRegex(val regex: String, override val count: Int, override val offset: Int) : Paginated
+data class GetOrganizerItemsRegex(
+    val regex: String,
+    override val count: Int,
+    override val offset: Int,
+    val maxLength: Int? = null
+) : Paginated
 
 @Serializable
-data class GetProxyWebsocketHistory(override val count: Int, override val offset: Int) : Paginated
+data class GetProxyWebsocketHistory(
+    override val count: Int,
+    override val offset: Int,
+    val maxLength: Int? = null
+) : Paginated
 
 @Serializable
-data class GetProxyWebsocketHistoryRegex(val regex: String, override val count: Int, override val offset: Int) :
-    Paginated
+data class GetProxyWebsocketHistoryRegex(
+    val regex: String,
+    override val count: Int,
+    override val offset: Int,
+    val maxLength: Int? = null
+) : Paginated
 
 @Serializable
 data class GenerateCollaboratorPayload(

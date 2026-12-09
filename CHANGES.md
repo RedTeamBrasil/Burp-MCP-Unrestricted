@@ -40,15 +40,25 @@ documented prominently in the README rather than buried here.
 
 ## 3. `src/main/kotlin/net/portswigger/mcp/tools/Tools.kt`
 
-The substantive change: **8 new MCP tools**, plus a truncation helper. Roughly 260 added lines. No
-upstream tool is modified or removed.
+The substantive change: **8 new MCP tools**, a unified truncation helper, and the removal of the
+5000-character cap as the default. No upstream tool is removed; the six upstream read tools gain an
+optional `maxLength` parameter, which is backward compatible (omitting it now returns the full body
+instead of a 5000-character cut).
 
-### Added helper
+### Truncation removed as the default (all read tools)
 
-- `truncateTo(serialized, maxLength)` gives per-call control over output truncation. Upstream applies a
-  fixed 5000-character cap per item via `truncateIfNeeded`. The new helper defaults to the same 5000 and
-  disables truncation when passed a value of `0` or less. Upstream's `truncateIfNeeded` is untouched and
-  still used by upstream tools.
+- Upstream applies a fixed 5000-character cap per item via the private `truncateIfNeeded`, with no
+  parameter to override it. This fork replaces both upstream's `truncateIfNeeded` and the earlier
+  fork-local `truncateTo` with a single helper, `truncateAt(serialized, maxLength)`, whose default is
+  `DEFAULT_MAX_LENGTH = 0`, meaning **no truncation**.
+- `maxLength` was added to all six upstream read tools that previously had no such parameter:
+  `get_proxy_http_history`, `get_proxy_http_history_regex`, `get_organizer_items`,
+  `get_organizer_items_regex`, `get_proxy_websocket_history` and `get_proxy_websocket_history_regex`.
+  With `get_proxy_http_history_latest` and `get_site_map`, every read tool now accepts it.
+- Behaviour: omit `maxLength`, or pass `0`/any negative value, to receive the complete body; pass a
+  positive value to cap each item at that many characters (the upstream behaviour).
+- Collapsing the two helpers into one is deliberate: two truncation helpers with different defaults is
+  what previously let a capped path survive unnoticed alongside an uncapped one.
 
 ### Added tools: reading captured data
 
