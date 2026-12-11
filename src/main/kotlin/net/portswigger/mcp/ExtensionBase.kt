@@ -40,7 +40,7 @@ class ExtensionBase : BurpExtension {
             }
         }
 
-        api.userInterface().registerSuiteTab("MCP+", configUi.component)
+        api.userInterface().registerSuiteTab("RTB MCP+", configUi.component)
 
         api.extension().registerUnloadingHandler {
             serverManager.shutdown()

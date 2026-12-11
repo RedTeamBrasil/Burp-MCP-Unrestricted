@@ -15,7 +15,6 @@ import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
 import io.modelcontextprotocol.kotlin.sdk.server.mcp
 import net.portswigger.mcp.config.McpConfig
 import net.portswigger.mcp.tools.registerTools
-import java.net.URI
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -41,10 +40,14 @@ class KtorServerManager(private val api: MontoyaApi) : ServerManager {
                     )
                 )
 
+                val allowedHosts = HostValidation.localHostnames(config.host)
+
                 server = embeddedServer(Netty, port = config.port, host = config.host) {
                     install(CORS) {
-                        allowHost("localhost:${config.port}")
-                        allowHost("127.0.0.1:${config.port}")
+                        allowedHosts.forEach { hostname ->
+                            val formatted = if (':' in hostname) "[$hostname]" else hostname
+                            allowHost("$formatted:${config.port}")
+                        }
 
                         allowMethod(HttpMethod.Get)
                         allowMethod(HttpMethod.Post)
@@ -64,7 +67,7 @@ class KtorServerManager(private val api: MontoyaApi) : ServerManager {
                         val referer = call.request.header("Referer")
                         val userAgent = call.request.header("User-Agent")
 
-                        if (origin != null && !isValidOrigin(origin)) {
+                        if (origin != null && !HostValidation.isAllowedUrl(origin, allowedHosts)) {
                             api.logging().logToOutput("Blocked DNS rebinding attack from origin: $origin")
                             call.respond(HttpStatusCode.Forbidden)
                             return@intercept
@@ -74,13 +77,13 @@ class KtorServerManager(private val api: MontoyaApi) : ServerManager {
                             return@intercept
                         }
 
-                        if (host != null && !isValidHost(host, config.port)) {
+                        if (host != null && !HostValidation.isAllowedHost(host, config.port, allowedHosts)) {
                             api.logging().logToOutput("Blocked DNS rebinding attack from host: $host")
                             call.respond(HttpStatusCode.Forbidden)
                             return@intercept
                         }
 
-                        if (referer != null && !isValidReferer(referer)) {
+                        if (referer != null && !HostValidation.isAllowedUrl(referer, allowedHosts)) {
                             api.logging().logToOutput("Blocked suspicious request from referer: $referer")
                             call.respond(HttpStatusCode.Forbidden)
                             return@intercept
@@ -102,6 +105,12 @@ class KtorServerManager(private val api: MontoyaApi) : ServerManager {
                 }
 
                 api.logging().logToOutput("Started MCP server on ${config.host}:${config.port}")
+                if (HostValidation.isWildcard(config.host)) {
+                    api.logging().logToOutput(
+                        "WARNING: MCP server is listening on all interfaces and has no authentication. " +
+                                "Set the host to 127.0.0.1 in the RTB MCP+ tab to restrict access to this machine."
+                    )
+                }
                 callback(ServerState.Running)
 
             } catch (e: Exception) {
@@ -135,19 +144,6 @@ class KtorServerManager(private val api: MontoyaApi) : ServerManager {
         executor.awaitTermination(10, TimeUnit.SECONDS)
     }
 
-    private fun isValidOrigin(origin: String): Boolean {
-        try {
-            val url = URI(origin).toURL()
-            val hostname = url.host.lowercase()
-
-            val allowedHosts = setOf("localhost", "127.0.0.1")
-
-            return hostname in allowedHosts
-        } catch (_: Exception) {
-            return false
-        }
-    }
-
     private fun isBrowserRequest(userAgent: String?): Boolean {
         if (userAgent == null) return false
 
@@ -159,37 +155,4 @@ class KtorServerManager(private val api: MontoyaApi) : ServerManager {
         return browserIndicators.any { userAgentLower.contains(it) }
     }
 
-    private fun isValidHost(host: String, expectedPort: Int): Boolean {
-        try {
-            val parts = host.split(":")
-            val hostname = parts[0].lowercase()
-            val port = if (parts.size > 1) parts[1].toIntOrNull() else null
-
-            val allowedHosts = setOf("localhost", "127.0.0.1")
-            if (hostname !in allowedHosts) {
-                return false
-            }
-
-            if (port != null && port != expectedPort) {
-                return false
-            }
-
-            return true
-        } catch (_: Exception) {
-            return false
-        }
-    }
-
-    private fun isValidReferer(referer: String): Boolean {
-        try {
-            val url = URI(referer).toURL()
-            val hostname = url.host.lowercase()
-
-            val allowedHosts = setOf("localhost", "127.0.0.1")
-            return hostname in allowedHosts
-
-        } catch (_: Exception) {
-            return false
-        }
-    }
 }

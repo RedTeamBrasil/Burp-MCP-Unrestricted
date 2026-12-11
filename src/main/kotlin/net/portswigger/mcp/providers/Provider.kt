@@ -2,6 +2,7 @@ package net.portswigger.mcp.providers
 
 import burp.api.montoya.logging.Logging
 import kotlinx.serialization.json.*
+import net.portswigger.mcp.HostValidation
 import net.portswigger.mcp.config.McpConfig
 import java.io.File
 import java.nio.file.Files
@@ -41,7 +42,10 @@ class ClaudeDesktopProvider(private val logging: Logging, private val proxyJarMa
         val javaPath = javaPath()
         logging.logToOutput("Using Java from: $javaPath")
 
-        val sseUrl = "http://${config.host}:${config.port}"
+        // A wildcard bind is not a connectable address. Local clients always reach the
+        // server through loopback; remote clients configure the LAN address themselves.
+        val clientHost = if (HostValidation.isWildcard(config.host)) "127.0.0.1" else config.host
+        val sseUrl = "http://${clientHost}:${config.port}"
         val burpServerConfig = buildJsonObject {
             put("command", JsonPrimitive(javaPath))
             put("args", buildJsonArray {

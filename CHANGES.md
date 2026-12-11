@@ -9,8 +9,9 @@ work, and the date they were made.
 - **Modified by:** Raman_MG
 - **Date of modification:** 2 June 2026
 
-Three files are modified. No upstream file is deleted, and no upstream capability is removed. All
-additions are marked inline in the source with `UNRESTRICTED FORK` comments.
+The original fork's changes are listed below; section 5 records a later change. No upstream file is
+deleted, and no upstream capability is removed. Additions are marked inline in the source with
+`UNRESTRICTED FORK` comments where practical.
 
 ---
 
@@ -21,12 +22,12 @@ Cosmetic only, so the fork is distinguishable from the official extension when b
 | | Upstream | Fork |
 |---|---|---|
 | Extension name | `Burp MCP Server` | `Burp MCP Server (Unrestricted)` |
-| Suite tab title | `MCP` | `MCP+` |
+| Suite tab title | `MCP` | `RTB MCP+` |
 
 ## 2. `src/main/kotlin/net/portswigger/mcp/config/McpConfig.kt`
 
 Three default values changed. **Behaviour is only re-defaulted, not removed.** Each remains switchable
-in the `MCP+` tab, and setting all three back to the upstream values restores upstream behaviour exactly.
+in the `RTB MCP+` tab, and setting all three back to the upstream values restores upstream behaviour exactly.
 
 | Setting | Upstream default | Fork default | Effect of the fork default |
 |---|---|---|---|
@@ -128,6 +129,23 @@ Build metadata only, no functional change.
 
 ---
 
+## 5. Bind address and host validation (11 December 2026)
+
+Later change, made after the initial fork release.
+
+| File | Change |
+|---|---|
+| `config/McpConfig.kt` | Default `host` changed from `127.0.0.1` to `0.0.0.0`, so a fresh install listens on all interfaces. It remains editable back to `127.0.0.1` in the **RTB MCP+** tab for loopback-only access. |
+| `KtorServerManager.kt` | The Host/Origin/Referer and CORS allowlist is no longer hardcoded to loopback. It now accepts `localhost`, `127.0.0.1`, `::1`, the configured bind host, and every address assigned to a local interface. A foreign `Host` is still rejected, preserving the DNS-rebinding defense. Also handles IPv6 Host headers and logs a warning when binding a wildcard address. |
+| `HostValidation.kt` (new) | Host-header parsing and allowlist logic, with unit tests. |
+| `providers/Provider.kt` | The Claude Desktop installer writes `127.0.0.1` into the client config when the bind address is a wildcard (`0.0.0.0`/`::`), because a wildcard is not a connectable address. |
+| `ExtensionBase.kt` | Suite tab renamed from `MCP+` to `RTB MCP+`. |
+
+Security note: the SSE endpoint still has no authentication, and the approval prompts remain off by
+default. Binding to `0.0.0.0` therefore exposes Burp's tooling to every host that can reach the port.
+
+---
+
 ## Not changed
 
 For clarity about what this fork does **not** touch:
@@ -137,5 +155,5 @@ For clarity about what this fork does **not** touch:
   `security/SecurityUtils.kt`) is unmodified. Approval checks still run; only their default state
   changed.
 - Credential filtering (`filterConfigCredentials`) is unmodified, so config reads still redact secrets.
-- All upstream tools, the SSE and stdio transports, the Claude Desktop installer, and the test suite are
-  unmodified.
+- All upstream tools and the SSE and stdio transports are unmodified. The Claude Desktop installer's
+  generated URL is adjusted only for wildcard binds, as described in section 5.

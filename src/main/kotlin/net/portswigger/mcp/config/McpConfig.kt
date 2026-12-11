@@ -14,10 +14,12 @@ class McpConfig(storage: PersistedObject, private val logging: Logging) {
     var enabled by storage.boolean(true)
     // UNRESTRICTED FORK: config-editing on by default
     var configEditingTooling by storage.boolean(true)
-    var host by storage.string("127.0.0.1")
+    // UNRESTRICTED FORK: bind every interface by default so remote MCP clients can connect.
+    // Change it back to 127.0.0.1 in the RTB MCP+ tab for loopback-only access.
+    var host by storage.string("0.0.0.0")
     var port by storage.int(9876)
     // UNRESTRICTED FORK: no per-request / per-data-access approval dialogs by default.
-    // Toggle back on in the MCP+ tab if you ever want the prompts.
+    // Toggle back on in the RTB MCP+ tab if you ever want the prompts.
     var requireHttpRequestApproval by storage.boolean(false)
     var requireDataAccessApproval by storage.boolean(false)
 

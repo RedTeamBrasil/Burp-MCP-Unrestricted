@@ -30,7 +30,7 @@ do through each version. Every row was verified against the source, not assumed.
 | **See the endpoint inventory** | **No tool reaches it.** Upstream calls `siteMap().issues()` to list scanner findings, but never `siteMap().requestResponses()`, so the discovered URL inventory (including spidered URLs with no response yet) is unreachable. | `get_site_map` exposes `requestResponses()`, with `host` and `regex` filters. |
 | **Start a scan** | **Read-only.** `get_scanner_issues` reads findings, but nothing can start an audit. | `active_scan_url` starts an audit. `crawl_url` starts a crawl. (Professional.) |
 | **Use Repeater** | **Write-only.** `create_repeater_tab` puts a request into Repeater, then the agent is stuck: no way to send it, and no way to read the response. | `repeater_send`, `repeater_read`, `repeater_rename`. Full loop. |
-| **Sustained work** | Confirmation dialog before **each** HTTP request and **each** data read. | Off by default, still switchable in the `MCP+` tab. |
+| **Sustained work** | Confirmation dialog before **each** HTTP request and **each** data read. | Off by default, still switchable in the `RTB MCP+` tab. |
 | **Edit Burp config** | Off by default. | On by default. |
 
 To be exact about one thing, since it gets repeated: **the official extension does not impose a fixed
@@ -111,7 +111,7 @@ and a full sweep of every entry in the proxy history found zero truncation marke
 | `requireDataAccessApproval` | `true` | **`false`** |
 | `configEditingTooling` | `false` | **`true`** |
 | Extension name | `Burp MCP Server` | `Burp MCP Server (Unrestricted)` |
-| Suite tab | `MCP` | `MCP+` |
+| Suite tab | `MCP` | `RTB MCP+` |
 
 **Read this before installing.** Upstream shows a confirmation dialog before the AI client sends an HTTP
 request or reads captured data. This fork turns those dialogs off by default, which is the entire point
@@ -119,13 +119,16 @@ of the "unrestricted" name: an agent driving a long test session should not stop
 click. The tradeoff is real. With the defaults as shipped, **a connected MCP client can send HTTP
 requests and read your proxy history without asking you first**, and config-editing tooling is enabled.
 
-Nothing is removed, only re-defaulted. **Every prompt can be switched back on in the `MCP+` tab**, which
+Nothing is removed, only re-defaulted. **Every prompt can be switched back on in the `RTB MCP+` tab**, which
 gives you upstream behaviour. If you would rather opt in than opt out, flip the three toggles after first
 load, or change the defaults in
 [`McpConfig.kt`](src/main/kotlin/net/portswigger/mcp/config/McpConfig.kt) and rebuild.
 
-The server still binds to `127.0.0.1:9876` by default, as upstream. Keep it there. Do not expose it on a
-routable interface with the approval prompts disabled.
+This fork binds to `0.0.0.0:9876` (all interfaces) by default so remote MCP clients can connect. The bind
+address stays editable in the `RTB MCP+` tab: set it back to `127.0.0.1` when you want loopback-only access.
+Because the approval prompts are off by default and the SSE endpoint has no authentication, **anyone who
+can reach the port can send HTTP requests, read proxy history, and edit config without a prompt**. Prefer
+loopback, a VPN, or an SSH tunnel unless you understand that exposure.
 
 ---
 
@@ -133,22 +136,22 @@ routable interface with the approval prompts disabled.
 
 ### Option A: prebuilt jar
 
-Download `burp-mcp-unrestricted-1.3.0.jar` from the
-**[latest release](https://github.com/RamanMG/Burp-MCP-Unrestricted/releases/latest)**. It is a
+Download `burp-mcp-unrestricted-1.3.2.jar` from the
+**[latest release](https://github.com/RedTeamBrasil/Burp-MCP-Unrestricted/releases/latest)**. It is a
 ready-to-load build with the stdio MCP proxy already embedded, so it is the only file you need.
 
 1. Burp Suite → **Extensions** → **Add**
 2. Extension type: **Java**
 3. Select the jar, then **Next**
 
-An `MCP+` tab should appear in the Burp suite tab bar.
+An `RTB MCP+` tab should appear in the Burp suite tab bar.
 
 ### Option B: build from source
 
 Requires **Java 21** and the `jar` command on your `PATH`.
 
 ```bash
-git clone https://github.com/RamanMG/Burp-MCP-Unrestricted.git
+git clone https://github.com/RedTeamBrasil/Burp-MCP-Unrestricted.git
 cd Burp-MCP-Unrestricted
 ./gradlew embedProxyJar
 ```
@@ -162,17 +165,19 @@ stdio MCP client works without a second file.
 
 ## Configuration
 
-Configured through the Burp UI in the `MCP+` tab.
+Configured through the Burp UI in the `RTB MCP+` tab.
 
 - **Enabled** toggles the MCP server.
 - **Enable tools that can edit your config** exposes the config-editing tools (on by default in this fork).
-- **Advanced options** sets host and port. Default `http://127.0.0.1:9876`.
+- **Advanced options** sets host and port. Default bind is `0.0.0.0:9876` (all interfaces); set
+  `127.0.0.1` for loopback-only. Clients still connect to `http://127.0.0.1:9876` locally, or to
+  `http://<burp-host>:9876` from another machine.
 - The approval toggles described above live here too.
 
 ### Claude Desktop
 
 The extension ships an installer that writes the Claude Desktop config for you. Use the installer button
-in the `MCP+` tab, or edit the config by hand at
+in the `RTB MCP+` tab, or edit the config by hand at
 `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 ```json

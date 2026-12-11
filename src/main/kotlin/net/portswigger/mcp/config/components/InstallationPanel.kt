@@ -129,7 +129,7 @@ class InstallationPanel(
                 // UNRESTRICTED FORK: point at this fork's README, not upstream's
                 Anchor(
                     text = "Manual install steps",
-                    url = "https://github.com/RamanMG/Burp-MCP-Unrestricted?tab=readme-ov-file#manual-installation"
+                    url = "https://github.com/RedTeamBrasil/Burp-MCP-Unrestricted?tab=readme-ov-file#manual-installation"
                 )
             )
         }
