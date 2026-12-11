@@ -41,6 +41,9 @@ class KtorServerManager(private val api: MontoyaApi) : ServerManager {
                 )
 
                 val allowedHosts = HostValidation.localHostnames(config.host)
+                // With a wildcard bind, accept any literal IP in Host so container/NAT
+                // addresses work. DNS names are still rejected (rebinding defense).
+                val allowIpLiterals = HostValidation.isWildcard(config.host)
 
                 server = embeddedServer(Netty, port = config.port, host = config.host) {
                     install(CORS) {
@@ -67,7 +70,7 @@ class KtorServerManager(private val api: MontoyaApi) : ServerManager {
                         val referer = call.request.header("Referer")
                         val userAgent = call.request.header("User-Agent")
 
-                        if (origin != null && !HostValidation.isAllowedUrl(origin, allowedHosts)) {
+                        if (origin != null && !HostValidation.isAllowedUrl(origin, allowedHosts, allowIpLiterals)) {
                             api.logging().logToOutput("Blocked DNS rebinding attack from origin: $origin")
                             call.respond(HttpStatusCode.Forbidden)
                             return@intercept
@@ -77,13 +80,13 @@ class KtorServerManager(private val api: MontoyaApi) : ServerManager {
                             return@intercept
                         }
 
-                        if (host != null && !HostValidation.isAllowedHost(host, config.port, allowedHosts)) {
+                        if (host != null && !HostValidation.isAllowedHost(host, config.port, allowedHosts, allowIpLiterals)) {
                             api.logging().logToOutput("Blocked DNS rebinding attack from host: $host")
                             call.respond(HttpStatusCode.Forbidden)
                             return@intercept
                         }
 
-                        if (referer != null && !HostValidation.isAllowedUrl(referer, allowedHosts)) {
+                        if (referer != null && !HostValidation.isAllowedUrl(referer, allowedHosts, allowIpLiterals)) {
                             api.logging().logToOutput("Blocked suspicious request from referer: $referer")
                             call.respond(HttpStatusCode.Forbidden)
                             return@intercept

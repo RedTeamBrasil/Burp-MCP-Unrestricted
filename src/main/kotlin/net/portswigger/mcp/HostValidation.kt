@@ -66,18 +66,52 @@ internal object HostValidation {
         return normalizeHostname(trimmed) to null
     }
 
-    fun isAllowedHost(value: String, expectedPort: Int, allowedHostnames: Set<String>): Boolean {
+    fun isAllowedHost(
+        value: String,
+        expectedPort: Int,
+        allowedHostnames: Set<String>,
+        allowIpLiterals: Boolean = false
+    ): Boolean {
         val (hostname, port) = parseHostHeader(value) ?: return false
-        if (hostname !in allowedHostnames) return false
-        return port == null || port == expectedPort
+        if (port != null && port != expectedPort) return false
+        if (hostname in allowedHostnames) return true
+        return allowIpLiterals && isIpLiteral(hostname)
     }
 
-    fun isAllowedUrl(value: String, allowedHostnames: Set<String>): Boolean {
+    fun isAllowedUrl(
+        value: String,
+        allowedHostnames: Set<String>,
+        allowIpLiterals: Boolean = false
+    ): Boolean {
         return try {
             val hostname = URI(value).toURL().host?.let(::normalizeHostname) ?: return false
-            hostname in allowedHostnames
+            hostname in allowedHostnames || (allowIpLiterals && isIpLiteral(hostname))
         } catch (_: Exception) {
             false
+        }
+    }
+
+    /**
+     * A literal address is safe to accept when the server is bound to a wildcard: a DNS
+     * rebinding attack sends its own domain in `Host`, not an address. This also covers
+     * Burp running in a container, where the address clients use (the host/NAT address)
+     * is not one of the container's own interface addresses.
+     */
+    fun isIpLiteral(hostname: String): Boolean {
+        if (hostname.isEmpty()) return false
+
+        if (hostname.contains(':')) {
+            // Normalized IPv6 has no brackets or zone id. Reject anything that is not
+            // hexadecimal/colon/dot, so DNS names (which cannot contain ':') never match.
+            return hostname.all { it.isDigit() || it in 'a'..'f' || it == ':' || it == '.' }
+        }
+
+        val parts = hostname.split('.')
+        if (parts.size != 4) return false
+        return parts.all { part ->
+            part.isNotEmpty() &&
+                    part.all(Char::isDigit) &&
+                    part.toIntOrNull()?.let { it in 0..255 } == true
         }
     }
 }

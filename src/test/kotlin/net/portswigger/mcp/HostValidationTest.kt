@@ -51,6 +51,70 @@ class HostValidationTest {
     }
 
     @Test
+    fun `accepts ip literal host when allowed`() {
+        assertTrue(
+            HostValidation.isAllowedHost(
+                "10.40.0.200:9876", 9876, setOf("127.0.0.1"), allowIpLiterals = true
+            )
+        )
+        assertTrue(
+            HostValidation.isAllowedHost(
+                "[2001:db8::1]:9876", 9876, setOf("127.0.0.1"), allowIpLiterals = true
+            )
+        )
+    }
+
+    @Test
+    fun `rejects ip literal host when not allowed`() {
+        assertFalse(
+            HostValidation.isAllowedHost(
+                "10.40.0.200:9876", 9876, setOf("127.0.0.1"), allowIpLiterals = false
+            )
+        )
+    }
+
+    @Test
+    fun `rejects dns name even when ip literals are allowed`() {
+        assertFalse(
+            HostValidation.isAllowedHost(
+                "evil.com:9876", 9876, setOf("127.0.0.1"), allowIpLiterals = true
+            )
+        )
+        assertFalse(
+            HostValidation.isAllowedUrl(
+                "http://evil.com:9876", setOf("127.0.0.1"), allowIpLiterals = true
+            )
+        )
+    }
+
+    @Test
+    fun `rejects ip literal on the wrong port`() {
+        assertFalse(
+            HostValidation.isAllowedHost(
+                "10.40.0.200:8080", 9876, emptySet(), allowIpLiterals = true
+            )
+        )
+    }
+
+    @Test
+    fun `accepts ip literal origin when allowed`() {
+        assertTrue(
+            HostValidation.isAllowedUrl(
+                "http://10.40.0.18:6274", setOf("127.0.0.1"), allowIpLiterals = true
+            )
+        )
+    }
+
+    @Test
+    fun `ip literal detection`() {
+        assertTrue(HostValidation.isIpLiteral("10.40.0.200"))
+        assertTrue(HostValidation.isIpLiteral("::1"))
+        assertTrue(HostValidation.isIpLiteral("2001:db8::1"))
+        assertFalse(HostValidation.isIpLiteral("evil.com"))
+        assertFalse(HostValidation.isIpLiteral("999.1.1.1"))
+    }
+
+    @Test
     fun `detects wildcard binds`() {
         assertTrue(HostValidation.isWildcard("0.0.0.0"))
         assertTrue(HostValidation.isWildcard("::"))

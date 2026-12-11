@@ -136,7 +136,7 @@ loopback, a VPN, or an SSH tunnel unless you understand that exposure.
 
 ### Option A: prebuilt jar
 
-Download `burp-mcp-unrestricted-1.3.2.jar` from the
+Download `burp-mcp-unrestricted-1.3.3.jar` from the
 **[latest release](https://github.com/RedTeamBrasil/Burp-MCP-Unrestricted/releases/latest)**. It is a
 ready-to-load build with the stdio MCP proxy already embedded, so it is the only file you need.
 
@@ -171,7 +171,9 @@ Configured through the Burp UI in the `RTB MCP+` tab.
 - **Enable tools that can edit your config** exposes the config-editing tools (on by default in this fork).
 - **Advanced options** sets host and port. Default bind is `0.0.0.0:9876` (all interfaces); set
   `127.0.0.1` for loopback-only. Clients still connect to `http://127.0.0.1:9876` locally, or to
-  `http://<burp-host>:9876` from another machine.
+  `http://<burp-host>:9876` from another machine. With a wildcard bind, any literal IP address in
+  the `Host` header is accepted, so Burp inside a container behind NAT works; DNS names are still
+  rejected.
 - The approval toggles described above live here too.
 
 ### Claude Desktop

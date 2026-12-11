@@ -136,7 +136,7 @@ Later change, made after the initial fork release.
 | File | Change |
 |---|---|
 | `config/McpConfig.kt` | Default `host` changed from `127.0.0.1` to `0.0.0.0`, so a fresh install listens on all interfaces. It remains editable back to `127.0.0.1` in the **RTB MCP+** tab for loopback-only access. |
-| `KtorServerManager.kt` | The Host/Origin/Referer and CORS allowlist is no longer hardcoded to loopback. It now accepts `localhost`, `127.0.0.1`, `::1`, the configured bind host, and every address assigned to a local interface. A foreign `Host` is still rejected, preserving the DNS-rebinding defense. Also handles IPv6 Host headers and logs a warning when binding a wildcard address. |
+| `KtorServerManager.kt` | The Host/Origin/Referer and CORS allowlist is no longer hardcoded to loopback. It now accepts `localhost`, `127.0.0.1`, `::1`, the configured bind host, and every address assigned to a local interface. When bound to a wildcard it also accepts **any literal IP address** (IPv4/IPv6) in `Host`, which covers Burp running in a container behind NAT where the address clients use is not an interface of the container. DNS names are still rejected, preserving the DNS-rebinding defense. Also handles IPv6 Host headers and logs a warning when binding a wildcard address. |
 | `HostValidation.kt` (new) | Host-header parsing and allowlist logic, with unit tests. |
 | `providers/Provider.kt` | The Claude Desktop installer writes `127.0.0.1` into the client config when the bind address is a wildcard (`0.0.0.0`/`::`), because a wildcard is not a connectable address. |
 | `ExtensionBase.kt` | Suite tab renamed from `MCP+` to `RTB MCP+`. |
